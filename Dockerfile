@@ -1,5 +1,5 @@
 # Build the manager binary
-FROM docker.io/library/golang:1.27.1 AS builder
+FROM docker.io/library/golang:1.27.5 AS builder
 
 WORKDIR /workspace
 # Copy the Go Modules manifests
