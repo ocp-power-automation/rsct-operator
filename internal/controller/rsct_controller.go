@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -84,12 +85,16 @@ func (r *RSCTReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	if err != nil {
 		return reconcile.Result{}, fmt.Errorf("failed to ensure rsct service account: %w", err)
 	} else if !haveServiceAccount {
-		return reconcile.Result{}, fmt.Errorf("failed to get rsct service account: %w", err)
+		// ServiceAccount is not yet visible (e.g. just created); retry shortly.
+		return ctrl.Result{RequeueAfter: time.Second}, nil
 	}
 
-	_, currentDaemonSet, err := r.ensureRSCTDaemonSet(ctx, sa, rsct)
+	haveDaemonSet, currentDaemonSet, err := r.ensureRSCTDaemonSet(ctx, sa, rsct)
 	if err != nil {
 		return reconcile.Result{}, fmt.Errorf("failed to ensure rsct daemonSet: %w", err)
+	} else if !haveDaemonSet {
+		// DaemonSet is not yet visible (e.g. just created); defer the status update.
+		return ctrl.Result{RequeueAfter: time.Second}, nil
 	}
 	if err := r.updateRSCTStatus(ctx, rsct, currentDaemonSet); err != nil {
 		return reconcile.Result{}, fmt.Errorf("failed to update RSCT custom resource %s: %w", rsct.Name, err)
